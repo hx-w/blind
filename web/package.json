@@ -18,7 +18,7 @@
     "dompurify": "3.4.17",
     "lucide": "^1.48.0",
     "marked": "18.0.14",
-    "mermaid": "12.1.0",
+    "mermaid": "12.4.1",
     "three": "0.186.1",
     "three-mesh-bvh": "0.9.15"
   },
