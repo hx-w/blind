@@ -61,6 +61,7 @@ const sceneInfoQuality = $('#scene-info-quality');
 const lodSaving = $('#lod-saving');
 const axesToggle = $('#axes-toggle') as HTMLInputElement;
 const lightToggle = $('#light-toggle') as HTMLInputElement;
+const themeToggle = $('#theme-toggle') as HTMLButtonElement;
 const shareDialog = $('#share-sheet') as HTMLDialogElement;
 const shareOptions = $('.share-options');
 const shareTitle = $('#share-title');
@@ -363,6 +364,9 @@ function syncSceneControls(): void {
   const geometry = !component || !!components?.selectedGeometry;
   const state = viewport.currentState;
   axesToggle.checked = state.axes; lightToggle.checked = state.background === 'light';
+  themeToggle.setAttribute('aria-pressed', String(state.background === 'light'));
+  themeToggle.setAttribute('aria-label', state.background === 'light' ? '切换深色背景' : '切换浅色背景');
+  themeToggle.title = state.background === 'light' ? '切换深色背景' : '切换浅色背景';
   syncRenderControls();
   document.querySelectorAll<HTMLButtonElement>('[data-shading]').forEach(button => button.classList.toggle('active', button.dataset.shading === state.shading));
   document.querySelectorAll<HTMLButtonElement>('[data-projection]').forEach(button => button.classList.toggle('active', button.dataset.projection === state.projection));
@@ -456,6 +460,7 @@ document.querySelectorAll<HTMLButtonElement>('[data-shading]').forEach(button =>
 document.querySelectorAll<HTMLButtonElement>('[data-projection]').forEach(button => button.addEventListener('click', () => runUI(viewOperations.settings, {projection: button.dataset.projection as 'perspective' | 'orthographic'})));
 axesToggle.addEventListener('change', () => runUI(viewOperations.settings, {axes: axesToggle.checked}));
 lightToggle.addEventListener('change', () => runUI(viewOperations.settings, {background: lightToggle.checked ? 'light' : 'dark'}));
+themeToggle.addEventListener('click', () => runUI(viewOperations.settings, {background: viewport.currentState.background === 'light' ? 'dark' : 'light'}));
 brushTool.addEventListener('click', () => runUI(workbenchOperations.annotationOpen, {}));
 $('#share-view').addEventListener('click', async () => {
   if (!token) return;

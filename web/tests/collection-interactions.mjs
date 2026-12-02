@@ -156,8 +156,10 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     await childPage.close();
     assert.equal(await page.locator('.collection-shell .topbar').count(), 0);
     assert.equal(await page.locator('.collection-shell .review-dock #share-view').count(), 1);
-    assert.ok((await page.locator('.collection-stage').boundingBox()).y <= 10);
-    assert.ok((await page.locator('.collection-stage').boundingBox()).y + (await page.locator('.collection-stage').boundingBox()).height >= 798);
+    const barBox = await page.locator('.collection-scene-bar').boundingBox();
+    const stageBox = await page.locator('.collection-stage').boundingBox();
+    assert.ok(barBox && barBox.height <= 48 && Math.abs(stageBox.y - (barBox.y + barBox.height)) <= 1);
+    assert.ok(stageBox.y + stageBox.height >= 798);
     await page.locator('.collection-frame').first().waitFor();
     assert.equal(await page.locator('.collection-frame').count(), 2);
     assert.equal(await page.locator('.collection-card.active').getAttribute('data-scene'), 'design');
@@ -241,15 +243,16 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     await page.getByRole('tab', {name:'Design', exact:true}).press('ArrowRight');
     await page.waitForFunction(() => document.querySelector('.collection-card.active')?.dataset.scene === 'scan');
     assert.equal(await scan.locator('[data-observe-mode="normals"]').getAttribute('aria-pressed'), 'true', 'tab switching must retain the other scene rendering state');
-    await page.getByRole('button', {name:'还原分屏', exact:true}).click();
+    await page.getByRole('button', {name:'双栏对比', exact:true}).click();
     await page.locator('.collection-shell.collection-split').waitFor();
     assert.equal(await page.locator('.collection-card[data-scene="design"]').isVisible(), true);
     assert.equal(await page.locator('.collection-card[data-scene="scan"]').isVisible(), true);
-    assert.equal(await page.getByRole('tablist', {name:'场景切换'}).isVisible(), false);
+    assert.equal(await page.getByRole('tablist', {name:'场景切换'}).isVisible(), true);
     await page.locator('.collection-card[data-scene="design"] .collection-scene-label').click();
 
     const shareResponse = page.waitForResponse(response => response.url().endsWith('/share') && response.request().method() === 'POST');
     await page.locator('#observe-back').click();
+    assert.equal(await page.locator('.dock-scene-pill').isVisible(), true);
     await page.locator('#share-view').click();
     const response = await shareResponse;
     assert.equal(response.status(), 200, await response.text());
@@ -263,7 +266,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
       writeText: async value => { window.copiedCollection = value; },
     }}));
-    await page.locator('.collection-share button', {hasText:'全部场景视角链接'}).click();
+    await page.locator('#share-sheet button', {hasText:'全部场景视角链接'}).click();
     assert.equal(await page.evaluate(() => window.copiedCollection), link.viewer_url);
     await page.evaluate(() => {
       window.clipboardWriteStarted = false;
@@ -324,7 +327,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     const inkImage = Buffer.from(await (await fetch(inkLinks.image_url)).arrayBuffer());
     assert.equal(inkImage.readUInt32BE(16), Math.round(inkBounds.width));
     assert.equal(inkImage.readUInt32BE(20), Math.round(inkBounds.height));
-    await page.locator('.collection-share button', {hasText:'关闭'}).click();
+    await page.locator('#close-share').click();
     await page.evaluate(() => {
       window.collectionFrames = [...document.querySelectorAll('.collection-frame')].map(frame => frame.contentWindow);
     });
@@ -339,7 +342,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     const maximizedPayload = (await maximizedShare).postDataJSON();
     assert.deepEqual(maximizedPayload.strokes, inkPayload.strokes, 'maximizing parks rather than deletes split ink');
     assert.deepEqual(maximizedPayload.layout, inkPayload.layout, 'parked ink retains its captured split layout');
-    await page.locator('.collection-share button', {hasText:'关闭'}).click();
+    await page.locator('#close-share').click();
 
     await page.locator('#brush-tool').click();
     await page.locator('.collection-shell > #surface-toolbar').waitFor({state:'visible'});
@@ -352,7 +355,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     await page.locator('.collection-shell > #surface-toolbar').waitFor({state:'visible'});
     assert.equal(await page.locator('.collection-shell > #surface-toolbar [data-surface-mode="point"]').getAttribute('aria-pressed'), 'true',
       'returning to a tab must resume its scene tool with a visible parent toolbar');
-    await page.getByRole('button', {name:'还原分屏', exact:true}).click();
+    await page.getByRole('button', {name:'双栏对比', exact:true}).click();
     await page.locator('.collection-shell.collection-split').waitFor();
     await design.locator('.app-shell.surface-mode').waitFor({state:'hidden'});
     await page.locator('.collection-shell > #surface-toolbar').waitFor({state:'hidden'});
@@ -369,7 +372,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
       'view toggles must not move the first scene camera');
     assert.deepEqual(restoredPayload.updates.scan.state.camera, inkPayload.updates.scan.state.camera,
       'view toggles must not move the second scene camera');
-    await page.locator('.collection-share button', {hasText:'关闭'}).click();
+    await page.locator('#close-share').click();
     await page.locator('#brush-tool').click();
     await page.locator('.collection-markup.enabled').waitFor();
     await page.locator('.collection-shell > #surface-toolbar #surface-undo').click();
@@ -406,7 +409,7 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     await sceneOperation(page, 'scan', 'view:settings', {projection: 'orthographic'});
     assert.equal(await page.locator('.collection-ink-badges button').count(), 1,
       'a parked scene change must not immediately delete hidden collection ink');
-    await page.getByRole('button', {name:'还原分屏', exact:true}).click();
+    await page.getByRole('button', {name:'双栏对比', exact:true}).click();
     await page.locator('.collection-shell.collection-split').waitFor();
     await page.waitForFunction(() => !document.querySelector('.collection-ink-badges button'));
     assert.equal(await page.locator('.collection-ink-badges button').count(), 0,
@@ -451,8 +454,10 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
 
     await page.setViewportSize({width:390,height:844});
     await page.locator('.collection-shell.collection-single').waitFor();
-    assert.equal((await page.locator('.collection-stage').boundingBox()).y, 0, 'scene tabs overlay the full viewport');
-    assert.ok((await page.locator('.collection-stage').boundingBox()).y + (await page.locator('.collection-stage').boundingBox()).height >= 842);
+    const mobileBar = await page.locator('.collection-scene-bar').boundingBox();
+    const mobileStage = await page.locator('.collection-stage').boundingBox();
+    assert.ok(mobileBar && Math.abs(mobileStage.y - (mobileBar.y + mobileBar.height)) <= 1, 'scene bar sits cleanly above the viewport without overlapping child content');
+    assert.ok(mobileStage.y + mobileStage.height >= 842);
     await page.getByRole('tab', {name:'Scan', exact:true}).click();
     await page.waitForFunction(() => document.querySelector('.collection-card.active')?.dataset.scene === 'scan');
     await page.frameLocator('.collection-card[data-scene="scan"] iframe').locator('#loading-state').waitFor({state:'hidden'});
@@ -460,13 +465,16 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     assert.equal(await page.frameLocator('.collection-card[data-scene="scan"] iframe').locator('[data-observe-mode="normals"]').getAttribute('aria-pressed'), 'true');
     await page.locator('#observe-back').click();
     await page.locator('#fit-view').click();
-    await page.waitForTimeout(300);
+    await page.waitForFunction(async () => {
+      const snapshot = await window.blind.execute('collection:scene-snapshot', {sceneId: 'scan'});
+      return snapshot.ok && Math.abs(snapshot.value.state.camera.target[1] - (snapshot.value.entities[0].position[1] + .5)) < .1;
+    });
     const mobileShare = page.waitForRequest(request => request.url().endsWith('/share') && request.method() === 'POST');
     await page.locator('#share-view').click();
     const scanUpdate = (await mobileShare).postDataJSON().updates.scan;
     assert.ok(Math.abs(scanUpdate.state.camera.target[1] - (scanUpdate.entities[0].position[1] + .5)) < .1,
       'Fit must use the restored component position after switching to tabs');
-    await page.locator('.collection-share button', {hasText:'关闭'}).click();
+    await page.locator('#close-share').click();
     await page.setViewportSize({width:320,height:700});
     await page.locator('.collection-shell.collection-single').waitFor();
     const dockBounds = await page.locator('.collection-shell .review-dock').boundingBox();
@@ -489,15 +497,27 @@ test('collection layout, focused toolbar, independent rendering, and scene switc
     const wide = JSON.parse(cli(['share','--config','-','--format','json'], JSON.stringify(wideConfig)));
     const widePage = await browser.newPage({viewport:{width:2400,height:1300}});
     await widePage.goto(wide.viewer_url);
-    await widePage.locator('.collection-shell.collection-split').waitFor();
+    await widePage.locator('.collection-shell.collection-single').waitFor();
     assert.equal(await widePage.locator('.collection-card').count(), 5);
     await waitForCollectionReady(widePage, wideConfig.scenes.map(scene => scene.id));
     const visibleScenes = () => widePage.locator('.collection-card:not([hidden])').evaluateAll(cards => cards.map(card => card.dataset.scene));
-    assert.deepEqual(await visibleScenes(), ['scene_1', 'scene_2'], 'wide windows still start with just two comparison panes');
+    assert.deepEqual(await visibleScenes(), ['scene_1'], 'collections with 3+ scenes start in full-width single focus');
     await widePage.evaluate(() => { window.comparisonFrames = [...document.querySelectorAll('.collection-frame')]; });
-    await operation(widePage, 'collection:select', {sceneId: 'scene_2'});
-    await widePage.getByRole('tab', {name: 'Scene 5', exact: true}).click();
-    assert.deepEqual(await visibleScenes(), ['scene_1', 'scene_5'], 'switching replaces the focused pane and retains the comparison partner');
+    await widePage.getByRole('button', {name: '双栏对比', exact: true}).click();
+    await widePage.locator('.collection-shell.collection-split').waitFor();
+    assert.deepEqual(await visibleScenes(), ['scene_1', 'scene_2'], 'split mode opens two side-by-side comparison panes');
+    await widePage.locator('.collection-card[data-scene="scene_2"] .collection-pane-picker').selectOption('scene_5');
+    assert.deepEqual(await visibleScenes(), ['scene_1', 'scene_5'], 'per-pane scene picker explicitly swaps the chosen comparison slot');
+    const sash = widePage.locator('.collection-split-sash');
+    const sashBox = await sash.boundingBox();
+    const beforeLeft = (await widePage.locator('.collection-card[data-scene="scene_1"]').boundingBox()).width;
+    await widePage.mouse.move(sashBox.x + sashBox.width / 2, sashBox.y + 120);
+    await widePage.mouse.down();
+    await widePage.mouse.move(sashBox.x + sashBox.width / 2 + 240, sashBox.y + 120, {steps: 6});
+    await widePage.mouse.up();
+    assert.ok((await widePage.locator('.collection-card[data-scene="scene_1"]').boundingBox()).width > beforeLeft + 180, 'dragging the split divider resizes panes');
+    await sash.dblclick();
+    assert.ok(Math.abs((await widePage.locator('.collection-card[data-scene="scene_1"]').boundingBox()).width - beforeLeft) <= 2, 'double-clicking the split divider restores equal pane widths');
     await widePage.getByRole('tab', {name: 'Scene 1', exact: true}).focus();
     await widePage.keyboard.press('End');
     assert.equal((await operation(widePage, 'collection:get')).activeSceneId, 'scene_5', 'keyboard navigation activates the selected scene');

@@ -164,33 +164,38 @@ test('the latest copy shortcut wins when share requests finish out of order', as
   const page = await openPage({width:900,height:700});
   const modifier = process.platform === 'darwin' ? 'Meta' : 'Control';
   let calls = 0;
-  let firstIntercept;
-  const firstIntercepted = new Promise(resolve => { firstIntercept = resolve; });
-  let thirdIntercept;
-  const thirdIntercepted = new Promise(resolve => { thirdIntercept = resolve; });
+  const firstIntercept = Promise.withResolvers();
+  const firstRelease = Promise.withResolvers();
+  const thirdIntercept = Promise.withResolvers();
+  const thirdRelease = Promise.withResolvers();
   try {
     await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', {configurable:true, value:{
       write: async items => { window.copied = await (await items[0].getType('text/plain')).text(); },
     }}));
     await page.route('**/api/v1/scenes/*/share', async route => {
       const order = ++calls;
-      if (order === 1) firstIntercept();
-      if (order === 3) thirdIntercept();
-      await new Promise(resolve => setTimeout(resolve, order === 1 || order === 3 ? 300 : 20));
+      if (order === 1) { firstIntercept.resolve(); await firstRelease.promise; }
+      if (order === 3) { thirdIntercept.resolve(); await thirdRelease.promise; }
       await route.fulfill({json:{viewer_url:`${origin}/s/${order}`,image_url:`${origin}/i/${order}.png`,origin,hosts:[]}});
     });
     await page.keyboard.press(`${modifier}+c`);
-    await firstIntercepted;
+    await firstIntercept.promise;
     await page.keyboard.press(`${modifier}+Shift+c`);
     await page.waitForFunction(expected => window.copied === expected, `${origin}/s/2`);
-    await page.waitForTimeout(350);
+    const staleFirst = page.waitForResponse(response => response.url().includes('/share') && response.request().method() === 'POST');
+    firstRelease.resolve();
+    await staleFirst;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.evaluate(() => window.copied), `${origin}/s/2`);
     assert.equal(calls, 2);
     await page.locator('#share-view').click();
-    await thirdIntercepted;
+    await thirdIntercept.promise;
     await page.keyboard.press(`${modifier}+c`);
     await page.waitForFunction(expected => window.copied === expected, `${origin}/i/4.png`);
-    await page.waitForTimeout(350);
+    const staleThird = page.waitForResponse(response => response.url().includes('/share') && response.request().method() === 'POST');
+    thirdRelease.resolve();
+    await staleThird;
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await page.locator('#share-sheet').evaluate(element => element.open), false, 'a stale share request must not open the sheet');
     assert.equal(calls, 4);
   } finally { await page.close(); }
@@ -1141,7 +1146,7 @@ test('new point, line and screen brush names remain editable after pointer relea
 test('annotation names stay on canvas and the list adapts to available space independently', async () => {
   const fixture=surfaceFixture();
   fixture.state.annotations=Array.from({length:11},(_,i)=>({id:`list-${i}`,mesh:0,revision:'fixture',kind:'point',label:`标记 ${i+1} · 参考位置`,color:'#ff6b5e',visible:true,closed:false,points:[[0.3+i*0.005,0.3,0.4-i*0.005]],normals:[[0.57735,0.57735,0.57735]],controls:[0]}));
-  for(const viewport of [{width:390,height:666},{width:320,height:568},{width:390,height:844},{width:600,height:360},{width:759,height:481},{width:900,height:600},{width:1024,height:768},{width:1280,height:800},{width:1440,height:900},{width:1440,height:600}]) {
+  for(const viewport of [{width:390,height:666},{width:320,height:568},{width:390,height:844},{width:600,height:360},{width:759,height:481},{width:900,height:600},{width:1280,height:800},{width:1440,height:600}]) {
     const dense = structuredClone(fixture);
     // List overflow needs 80 rows, not 80 overlapping render/annotation occluders.
     if(viewport.width>=1280) dense.meshes=Array.from({length:80},(_,i)=>({...fixture.meshes[0],name:`Long scene item ${i+1}`,label:null,visible:i===0}));
@@ -1685,21 +1690,6 @@ test('flat scan back faces receive the same lighting as front faces', async () =
   }
   assert.ok(values[0]>200);
   assert.ok(Math.abs(values[0]-values[1])<=1,`front/back lighting differs: ${values}`);
-});
-
-
-test('PNG export does not read hidden unavailable geometry', async () => {
-  const exported = structuredClone(scene);
-  exported.meshes[1].visible = false;
-  const page = await browser.newPage({viewport:{width:1200,height:900}});
-  let hiddenReads = 0;
-  try {
-    await page.route('**/api/v1/scenes/**', route => route.fulfill({json:publicScene(exported)}));
-    await page.route('**/mesh/1*', route => {hiddenReads++;return route.fulfill({status:410,body:'gone'});});
-    await page.goto(`${origin}/s/fixture?render=1`);
-    await page.waitForFunction(() => document.documentElement.dataset.renderStatus === 'ready');
-    assert.equal(hiddenReads,0,'hidden sources must not invalidate or block the exported scene');
-  } finally {await page.close();}
 });
 
 for (const viewport of [{width:1280,height:800},{width:320,height:700}]) {

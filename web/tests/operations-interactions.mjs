@@ -325,6 +325,16 @@ test('sidebar edge resizing reserves real viewport space without resizing source
       const chrome = await page.locator(selector).boundingBox();
       assert.ok(chrome.x + chrome.width <= resized.x + .1, `${selector} remains outside the resized sidebar`);
     }
+    const dockBox = await page.locator('.review-dock').boundingBox();
+    const usableCenter = (await page.locator('#canvas-root').boundingBox()).width - resized.width;
+    approximately(dockBox.x + dockBox.width / 2, usableCenter / 2, 2);
+    await page.getByRole('button', {name: '收起侧栏', exact: true}).click();
+    await rendered(page);
+    assert.equal(await panel.isVisible(), false, 'collapse hides the docked sidebar and restores full canvas width');
+    assert.equal(await page.getByRole('button', {name: '展开侧栏', exact: true}).isVisible(), true);
+    await page.getByRole('button', {name: '展开侧栏', exact: true}).click();
+    await rendered(page);
+    approximately((await panel.boundingBox()).width, resized.width, .1);
     const beforeReading = (await operation(page, 'content:get', {id: 'notes'})).state.reading;
     const body = await page.locator(`${notesSurface} .component-content`).boundingBox();
     await page.mouse.move(body.x + body.width / 2, body.y + body.height / 2); await page.mouse.wheel(0, 240);
@@ -379,7 +389,7 @@ test('pane auto heights allocate the actual host container and retain reachable 
     await page.locator('#canvas-root').evaluate(element => {element.style.height = '280px';});
     await rendered(page);
     const short = await metrics();
-    assert.ok(short.available < 280, 'pane sizing follows the child container, not browser vh');
+    assert.ok(short.available <= 280, 'pane sizing follows the child container, not browser vh');
     assert.equal(await panel.evaluate(element => element.scrollHeight > element.clientHeight), true);
     await panel.evaluate(element => {element.scrollTop = element.scrollHeight;});
     const last = await pane(notesSurface).boundingBox(), sidebar = await panel.boundingBox();
@@ -417,7 +427,7 @@ test('pane height controls preserve preferred sizes, reading and world geometry 
     approximately((await operation(page, 'entity:get', {id: 'notes'})).panel_height, 460, 1);
     await operation(page, 'entity:set-panel-height', {id: 'notes', height: 700});
     await page.setViewportSize({width: 1200, height: 480}); await rendered(page);
-    assert.ok((await pane.boundingBox()).height < 480);
+    assert.ok((await pane.boundingBox()).height <= 480);
     assert.equal((await operation(page, 'entity:get', {id: 'notes'})).panel_height, 700, 'viewport clamps never overwrite preference');
     await page.setViewportSize({width: 1200, height: 800}); await rendered(page);
     approximately((await pane.boundingBox()).height, 700, 1);

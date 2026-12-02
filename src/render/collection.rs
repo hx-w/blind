@@ -73,7 +73,7 @@ pub(crate) fn compose(
         "collection image requires 2 to 16 scenes"
     );
     let grid = Grid::new(images.len(), layout)?;
-    let mut output = RgbaImage::from_pixel(grid.width, grid.height, Rgba([27, 29, 32, 255]));
+    let mut output = RgbaImage::from_pixel(grid.width, grid.height, Rgba([24, 26, 30, 255]));
 
     for (index, (id, title, png)) in images.iter().enumerate() {
         let (x, y, tile_width, tile_height) = grid.cell(index);
@@ -121,14 +121,14 @@ fn draw_overlay_label(
 ) {
     let width = 208.min(tile_width.saturating_sub(16));
     let background = if active {
-        [42, 59, 74, 255]
+        [34, 47, 61, 255]
     } else {
-        [32, 35, 39, 255]
+        [32, 35, 41, 255]
     };
     let dot = if active {
-        [103, 167, 224, 255]
+        [105, 167, 223, 255]
     } else {
-        [128, 134, 144, 255]
+        [124, 130, 141, 255]
     };
     fill_round_rect(image, x + 8, y + 8, width, 28, 6, background);
     fill_round_rect(image, x + 18, y + 19, 6, 6, 3, dot);
@@ -206,7 +206,7 @@ mod tests {
         let plain = decode(&[]);
         assert_eq!(plain.get_pixel(0, 0).0, [120, 0, 0, 255]);
         assert_eq!(plain.get_pixel(799, 479).0, [0, 0, 120, 255]);
-        assert_eq!(plain.get_pixel(400, 240).0, [27, 29, 32, 255]);
+        assert_eq!(plain.get_pixel(400, 240).0, [24, 26, 30, 255]);
         let marked = decode(&[ScreenStroke {
             id: "collection-mark".into(),
             label: None,

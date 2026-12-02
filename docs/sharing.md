@@ -197,19 +197,21 @@ snapshot; the original link and its quality/warnings remain unchanged.
 
 A collection shares 2 to 16 independent scenes under one short link. Each
 scene has its own components, focused component, camera, reading, selection,
-rendering, visibility and annotations. By default, at most two scenes appear side
-by side, each with at least a 480 × 360 px viewport. Narrower windows show the
-active scene alone. For three or more scenes, a compact scene bar stays above the
-canvas. Selecting a hidden scene replaces the focused comparison pane; the other
-pane stays in place. Selecting an already visible scene only focuses it.
-**全部平铺** opts into the full responsive grid when every scene fits; **双场景对比**
-returns to the two-pane view. This layout preference lasts for the current session.
-Each pane has a top-right expand/restore button: expand fills the viewing area
-with that scene; restore returns to the chosen comparison or full-grid layout.
-Inactive viewers stay mounted at their last size to preserve reading, camera,
-annotations and local undo. Single-scene links have no collection controls.
-Panes use 1px dividers and lightweight overlaid names. The shared bottom toolbar
-controls the focused scene and shares the entire collection, including parked scenes.
+rendering, visibility and annotations. A compact 44px top bar keeps scene tabs
+on the left and explicit layout-mode switches (**单景**, **双栏**, and **网格**
+for three or more scenes) on the right. Two-scene collections open side by side
+on windows wide enough for two 420 × 320 px panes; collections with three or
+more scenes open in full-width single focus by default. Narrow windows fall back
+to the active scene alone. In **双栏** mode, a draggable 1px divider adjusts the
+split ratio, and three-or-more-scene collections expose per-pane scene pickers
+to pair any two scenes explicitly; each visible split or grid pane has a slim
+34px header with a focus button rather than overlaid chips covering child
+controls. **网格** tiles every scene when all panes fit (at least 340 × 250 px
+each). Inactive viewers stay mounted at their last size to preserve reading,
+camera, annotations and local undo. Single-scene links have no collection
+controls. The shared bottom toolbar shows the active scene name during
+multi-pane viewing, controls the focused scene, and shares the entire
+collection (including parked scenes) through the standard share sheet.
 Toolbar markup starts hidden. Only the owning single-scene or Collection
 controller enables it; embedded child scenes never show an independent toolbar,
 including before scripts run or while scene requests are pending.

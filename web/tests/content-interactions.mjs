@@ -22,7 +22,7 @@ async function shareView(page) {
   const result = await response;
   assert.equal(result.status(), 200, await result.text());
   const links = await result.json();
-  await page.locator('#share-sheet[open], .collection-share[open]').waitFor();
+  await page.locator('#share-sheet[open]').waitFor();
   await page.keyboard.press('Escape');
   return links;
 }

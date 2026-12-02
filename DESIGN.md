@@ -6,23 +6,24 @@ Blind is a quiet engineering inspection surface. The mesh is the only visual anc
 
 ## 2. Color palette and roles
 
-- Canvas dark: `oklch(0.22 0.008 255)`
-- Canvas light: `oklch(0.93 0.008 250)`
-- Elevated dark: `oklch(0.27 0.009 255)`
-- Text dark: `oklch(0.91 0.008 255)`
-- Text light: `oklch(0.25 0.009 255)`
-- Accent: `oklch(0.70 0.14 250)`
-- Danger: `oklch(0.67 0.15 28)`
+- Canvas dark: `oklch(0.19 0.006 255)` (`#181a1e`)
+- Surface dark (docked rail, topbar, floating dock): `oklch(0.225 0.007 255)` (`--surface-1`), controls/hover `oklch(0.268 0.008 255)` (`--surface-2`), active `oklch(0.318 0.009 255)` (`--surface-3`), recessed inset `oklch(0.175 0.005 255)` (`--surface-inset`)
+- Canvas light: `oklch(0.953 0.004 250)` (`#f0f2f4`)
+- Surface light: `oklch(0.985 0.002 250)` (`--surface-1`), controls/hover `oklch(0.935 0.005 250)` (`--surface-2`), active `oklch(0.89 0.007 250)` (`--surface-3`)
+- Text dark: `oklch(0.92 0.006 255)`
+- Text light: `oklch(0.21 0.008 255)`
+- Accent dark / light: `oklch(0.72 0.115 236)` / `oklch(0.55 0.13 240)`
+- Danger dark / light: `oklch(0.68 0.135 25)` / `oklch(0.56 0.15 25)`
 
 The 60-30-10 ratio controls visual weight. It is not explained in product copy.
 
 ## 3. Typography
 
-Use the native San Francisco family with PingFang SC fallback. Blind is a dense tool, not a display surface. UI text runs from 11 to 16px, with tabular numbers for counts and percentages.
+Use the native San Francisco family with PingFang SC fallback. Blind is a dense tool, not a display surface. UI text runs from 11 to 15px, with tabular numbers for counts and percentages. Selection, caret and scrollbars inherit the active palette.
 
 ## 4. Components
 
-Buttons use a 10px radius and 42px minimum hit target. The bottom dock uses a 16px outer radius. Press feedback is a 0.96 scale. The share action opens a focused action sheet with three explicit outputs. Brush mode replaces the dock with a compact color-and-action tool strip; its ink uses a 4.25px round stroke over a restrained 7px separation edge.
+Buttons use a 10px radius (`--radius-sm`) for dock/icon actions and 6px (`--radius-xs`) for compact row/bar controls, with 42px minimum touch targets on coarse pointers. The bottom dock uses a 14px outer radius (`--radius-md`), 54px desktop height, and centers on the usable canvas width rather than the full window when a fixed sidebar is open. Press feedback is a 0.96 scale. Single-scene and Collection share the same focused action sheet with three explicit outputs, host picker and manual-copy fallback. Brush mode replaces the dock with a compact color-and-action tool strip; its ink uses a 4.25px round stroke over a restrained 7px separation edge. Pure 2D board scenes replace the multi-level Observe button with a direct Light/Dark theme toggle in the main dock.
 
 ## 5. Layout
 
@@ -183,9 +184,7 @@ anchors. Layout-changing operations settle reading before returning or admitting
 new screen ink.
 
 Fixed `panel` placement is separate from world layout and focus/fullscreen
-presentation. Panels retain input ownership during navigation. Their measured
-width reserves usable viewport and scene-control space; scene trees and observation
-panels must not cover a controller.
+presentation. Panels dock flush to the right edge (`--surface-1` with a 1px hairline seam and zero outer gutter) on viewports `>= 640px`, reserving usable viewport and scene-control space without double borders or nested card shadows, and transition to a bottom sheet on phones (`< 640px`). A one-click header toggle collapses the sidebar to restore full canvas width while retaining panel state and width. The scene tree opens automatically on spacious desktop viewports only when there are multiple entities and no visible fixed panel, keeping the right edge uncluttered.
 
 UI, plugins and Collection share typed semantic operations and domain state,
 with render adapters below and transports above. Catalogs expose concrete schemas,
@@ -194,15 +193,10 @@ is own-entity by default. Queries stay pure, IDs remain stable, unavailable acti
 fail explicitly, and disposal removes subscriptions and pending calls.
 
 Native content uses one DOM/SVG reading surface across spatial, focus and fullscreen.
-A 42px name row carries only fullscreen and overflow actions; selection, source-bound
+A 40px name row carries icon actions for fullscreen, overflow and (for the top fixed pane) sidebar collapse; selection, source-bound
 marks, zoom and actual diagram groups are contextual. Reading uses source-versioned
 line/block/pointer anchors, not copied scrollTop values. Content marks use text
 offsets or original visual coordinates and are separate from view-dependent screen ink.
-Collections use full-bleed panes, 1px dividers and overlaid names. Each pane has a
-42px top-right expand/restore button; an expanded scene fills the viewing area
-and top-left tabs switch between the mounted scenes. Restore returns to the
-responsive split layout; narrow screens also use tabs. Inactive scenes retain
-their last viewport size and independent state. Single-scene viewers have neither
-collection tabs nor pane expand/restore buttons.
+Collections use a single 44px top bar with scene tabs on the left and explicit layout-mode controls (`单景`, `双栏`, and `网格` for 3+ scenes) on the right. Two-scene collections start side-by-side on wide windows; collections with three or more scenes start in full-width single focus. Split and grid panes use slim 34px non-overlapping headers (with explicit per-slot scene pickers in 3+-scene split mode and a draggable split divider) instead of floating chips over child canvases; single-scene mode omits redundant pane headers. The shared bottom dock displays the active scene name when multiple panes are visible and reuses the standard share sheet. Inactive scenes retain their last viewport size and independent state. Single-scene viewers have neither collection tabs nor layout-mode switches.
 
 Global fit and mesh/component focus reset zoom and lens framing while preserving the current viewing direction and roll. Orthographic fit uses bounds projected onto the current camera axes, so rotated geometry fits the same way after either zooming in or out. New camera gestures cancel an unfinished fit transition.

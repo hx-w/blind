@@ -3,6 +3,44 @@
 All notable changes to Blind are documented here. Small backward-compatible
 features and bug fixes increment the patch version within the current series.
 
+## [2.4.3] - 2026-12-02
+
+### Changed
+
+- Refine the viewer visual system with deeper obsidian-graphite dark surfaces
+  (`#181a1e`), alabaster-stone light surfaces (`#f0f2f4`), a calmer mineral-blue
+  accent, unified surface elevation, and low-glare drafting paper for Mermaid
+  and Graphviz diagrams.
+- Dock fixed `panel` documents flush to the right edge with a single 1px seam
+  and zero outer gutter on viewports `>= 640px`, add one-click sidebar collapse
+  and restore, transition fixed panels to a bottom sheet on phones (`< 640px`),
+  and center the floating bottom dock over the usable canvas width.
+- Replace raw text surface header buttons with Lucide icons, declutter scene
+  tree rows with quiet opacity hairlines and hover/selection edit actions, avoid
+  auto-opening the scene tree over fixed panels or single-entity scenes, and
+  expose a direct Light/Dark toggle in pure 2D board docks.
+- Redesign multi-scene collections around a single 44px top bar with scene tabs
+  and explicit **单景** / **双栏** / **网格** mode switches: 2-scene collections
+  open side by side, 3+ scenes start in full-width single focus, split mode
+  adds per-pane scene pickers and a draggable split divider, grid mode penalizes
+  empty trailing cells, non-overlapping 34px pane headers replace overlaid chips,
+  the bottom dock identifies the active scene during multi-pane viewing, and
+  collection sharing reuses the standard share sheet.
+
+### Fixed
+
+- Prevent active collection screen-brush overlays from intercepting clicks on
+  pane headers and expansion controls.
+- Keep horizontal code blocks and tables inside docked Markdown panels bounded
+  with clean scrolling, and fix inline code contrast inside fixed panels.
+- Prevent the desktop raking-light observe dock from clipping its top row and
+  hide mobile gesture hints while a fixed-panel bottom sheet is open.
+
+### Upgrade
+
+- Keep scene schema 8 and existing source/capability boundaries. No data
+  migration or registry clear is required.
+
 ## [2.4.2] - 2026-11-02
 
 ### Changed

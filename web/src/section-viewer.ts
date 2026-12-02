@@ -443,7 +443,7 @@ export class SectionViewer {
     this.plot.width = Math.round(width * pixelRatio); this.plot.height = Math.round(height * pixelRatio);
     const ctx = this.plot.getContext('2d'); if (!ctx) return;
     ctx.scale(pixelRatio, pixelRatio);
-    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#292c32';
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#181a1e';
     ctx.fillRect(0, 0, width, height);
     if (!this.state) return;
     const {radius, pan} = this.plotWindow();
@@ -499,7 +499,7 @@ export class SectionViewer {
     else if (this.measureAnchor) {ctx.fillStyle = '#c7a7ff';ctx.beginPath();ctx.arc(x(this.measureAnchor[0]),y(this.measureAnchor[1]),3.5,0,Math.PI*2);ctx.fill();}
     if (this.measuring && this.measureHover && this.measureHover.index !== -1) {
       const px = x(this.measureHover.point[0]), py = y(this.measureHover.point[1]);
-      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#292c32';
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() || '#181a1e';
       ctx.strokeStyle = '#c7a7ff'; ctx.lineWidth = 1.5;
       ctx.beginPath(); ctx.arc(px,py,5.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
     }

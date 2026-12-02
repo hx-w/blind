@@ -70,6 +70,8 @@ export class ComponentViewer {
   private operations?: OperationHost;
   private panelResize?: ResizeObserver;
   private readonly panelEdge = document.createElement('div');
+  private readonly panelToggle = document.createElement('button');
+  private panelCollapsed = false;
   private panelWidth?: number;
   private panelDrag?: {id: number; x: number; width: number};
   private readonly planes = new Map<number, {scene: THREE.Scene; renderer: CSS3DRenderer}>();
@@ -137,19 +139,45 @@ export class ComponentViewer {
     const max = Math.max(0, width - Math.min(320, width / 2));
     return {min: Math.min(240, max), max};
   }
+  private shouldAutoOpenTree(): boolean {
+    return this.viewport.matches
+      && !document.documentElement.classList.contains('embedded-scene')
+      && !this.entries.some(entry => entry.spec.placement === 'panel' && effectiveVisibility(entry.spec))
+      && this.entries.length > 1;
+  }
+  setPanelCollapsed(collapsed: boolean): void {
+    if (this.panelCollapsed === collapsed) return;
+    this.panelCollapsed = collapsed;
+    this.updatePanelSpace();
+    if (collapsed) this.panelToggle.focus({preventScroll: true});
+  }
   private updatePanelSpace = (): void => {
-    const visible = this.entries.some(entry => entry.spec.placement === 'panel' && effectiveVisibility(entry.spec));
-    this.panelRoot.hidden = !visible; this.panelEdge.hidden = !visible; this.root.classList.toggle('has-fixed-panels', visible);
+    const visiblePanes = this.entries.filter(entry => entry.spec.placement === 'panel' && effectiveVisibility(entry.spec) && entry.runtime instanceof SurfaceRuntime);
+    const hasPanels = visiblePanes.length > 0;
+    const exporting = document.documentElement.classList.contains('export-mode');
+    const visible = hasPanels && (exporting || !this.panelCollapsed);
+    const mobileSheet = !exporting && this.root.clientWidth < 640;
+    this.panelRoot.hidden = !visible;
+    this.panelEdge.hidden = !visible || mobileSheet;
+    this.panelToggle.hidden = !hasPanels || visible || exporting;
+    this.panelToggle.setAttribute('aria-expanded', String(visible));
+    this.root.classList.toggle('has-fixed-panels', visible && !mobileSheet);
     const {min, max} = this.panelWidthRange();
-    const width = Math.min(max, Math.max(min, this.panelWidth ?? Math.min(420, this.root.clientWidth * .4)));
-    this.panelRoot.style.width = `${width}px`;
-    this.panelEdge.style.right = `${width - 22}px`;
+    const width = Math.min(max, Math.max(min, this.panelWidth ?? Math.min(400, this.root.clientWidth * .38)));
+    this.panelRoot.style.width = mobileSheet ? '' : `${width}px`;
+    this.panelEdge.style.right = `${width - 6}px`;
     this.panelEdge.setAttribute('aria-valuemin', String(Math.round(min)));
     this.panelEdge.setAttribute('aria-valuemax', String(Math.round(max)));
     this.panelEdge.setAttribute('aria-valuenow', String(Math.round(width)));
     this.panelEdge.setAttribute('aria-valuetext', `${Math.round(width)} 像素`);
-    this.viewer.setReservedSpace(visible ? width : 0);
-    this.root.closest<HTMLElement>('.app-shell')?.style.setProperty('--fixed-panel-space', `${visible ? width : 0}px`);
+    const reserved = visible && !mobileSheet ? width : 0;
+    this.viewer.setReservedSpace(reserved);
+    this.root.closest<HTMLElement>('.app-shell')?.style.setProperty('--fixed-panel-space', `${reserved}px`);
+    for (const entry of this.entries) {
+      if (entry.runtime instanceof SurfaceRuntime) {
+        entry.runtime.setPanelCollapseVisible(!exporting && visible && entry === visiblePanes[0]);
+      }
+    }
     this.layoutPanels();
   };
   private panelHeightSpace(): {available: number; gap: number} {
@@ -249,6 +277,7 @@ export class ComponentViewer {
     try { if (this.viewer.kind === 'spatial') this.viewer.batchStyles(commit); else commit(); }
     finally { this.syncing = false; }
     this.visibilityGeneration++;
+    if (entry.spec.placement === 'panel' && effectiveVisibility(entry.spec)) this.panelCollapsed = false;
     this.sync(); this.changed();
     if (effectiveVisibility(entry.spec)) await this.ensureEntries([entry]);
     return this.getEntity(id);
@@ -270,6 +299,7 @@ export class ComponentViewer {
     };
     try { if (this.viewer.kind === 'spatial') this.viewer.batchStyles(commit); else commit(); }
     finally { this.syncing = false; }
+    if (chosen.some(entry => entry.spec.placement === 'panel' && effectiveVisibility(entry.spec))) this.panelCollapsed = false;
     this.sync();
     const generation = ++this.visibilityGeneration, frame = this.frameGeneration;
     this.changed();
@@ -296,6 +326,7 @@ export class ComponentViewer {
     const bounds = new THREE.Box3();
     for (const entry of entries) if (entry.spec.placement === 'world' && effectiveVisibility(entry.spec)) bounds.union(entry.runtime.bounds);
     if (entries.length === 1 && entries[0].spec.placement === 'panel' && effectiveVisibility(entries[0].spec) && entries[0].runtime instanceof SurfaceRuntime) {
+      this.setPanelCollapsed(false);
       entries[0].runtime.focusPanel();
     } else {
       if (bounds.isEmpty()) throw new OperationError('RESOURCE_UNAVAILABLE', 'No visible world entities to focus');
@@ -318,6 +349,7 @@ export class ComponentViewer {
     const existingWorld = this.entries.find(candidate => candidate.spec.placement === 'world' && candidate !== entry);
     const worldZ = existingWorld ? existingWorld.spec.position?.[2] ?? 0 : entry.spec.position?.[2] ?? 0;
     if (placement === 'world' && this.viewer.kind === 'board' && (entry.spec.renderer?.capabilities.host_space === 'spatial' || Math.abs((entry.spec.position?.[2] ?? 0) - worldZ) > 1e-6)) throw new OperationError('UNSUPPORTED', 'Spatial content cannot enter a board world', {target: id});
+    if (placement === 'panel') this.panelCollapsed = false;
     entry.runtime.setPlacement(placement); this.refreshBounds(); this.render(); this.changed(); return this.getEntity(id);
   }
   contentRuntime(id: string): SurfaceRuntime {
@@ -411,6 +443,7 @@ export class ComponentViewer {
       window.addEventListener('pointerup', this.releaseTouch, true);
       window.addEventListener('pointercancel', this.releaseTouch, true);
     }
+    this.opened = this.shouldAutoOpenTree();
     this.layout(); this.buildTree(); this.buildDialog(); this.sync();
     viewer.renderListeners.add(this.render); this.viewport.addEventListener('change', this.viewportChanged);
     viewer.entityUpdates = () => this.entries.map(e => entityUpdate(e.spec));
@@ -705,6 +738,7 @@ export class ComponentViewer {
       if (entry.runtime instanceof SurfaceRuntime && !entry.runtime.preparePresentation('spatial')) return;
       this.expanded = undefined;
       entry.runtime.setPresentation('spatial'); this.dialog.close(); this.viewer.setInteractionEnabled(true);
+      this.updatePanelSpace();
       this.returnFocus?.focus({preventScroll: true}); this.viewer.invalidate();
     });
   };
@@ -797,10 +831,15 @@ export class ComponentViewer {
         row.append(name, opacity, visibility); content.append(item); this.rows.set(spec.id, view);
       }
     }
+    this.panelToggle.className = 'icon-button'; this.panelToggle.type = 'button'; this.panelToggle.id = 'fixed-panel-toggle';
+    this.panelToggle.setAttribute('aria-label', '展开侧栏'); this.panelToggle.setAttribute('aria-controls', this.panelRoot.id);
+    this.panelToggle.title = '展开固定面板'; this.panelToggle.hidden = true;
+    this.panelToggle.innerHTML = '<i data-lucide="panel-right-open" aria-hidden="true"></i>';
+    this.panelToggle.onclick = () => this.setPanelCollapsed(false);
     this.toggle.className = 'icon-button'; this.toggle.type = 'button'; this.toggle.id = 'scene-tree-toggle'; this.toggle.setAttribute('aria-label', '场景元素'); this.toggle.setAttribute('aria-controls', this.tree.id);
     this.toggle.innerHTML = '<i data-lucide="layers-3" aria-hidden="true"></i>';
     this.toggle.onclick = () => this.setSceneList({open: !this.opened});
-    document.querySelector('.top-actions')!.prepend(this.toggle); document.querySelector('#scene-panels')!.prepend(this.tree); this.setOpen(this.opened);
+    document.querySelector('.top-actions')!.prepend(this.toggle, this.panelToggle); document.querySelector('#scene-panels')!.prepend(this.tree); this.setOpen(this.opened);
     installIcons(document);
     document.addEventListener('click', this.dismissColorPicker);
     this.tree.addEventListener('keydown', event => {
@@ -821,7 +860,7 @@ export class ComponentViewer {
     }
   }
   private setOpen(open: boolean): void { if (!open) {this.finishRename(true, false); this.closeColorPicker();} this.opened = open; this.tree.hidden = !open; this.toggle.setAttribute('aria-expanded', String(open)); document.querySelector('#app-shell')!.classList.toggle('tree-open', open); if (!open && this.tree.contains(document.activeElement)) this.toggle.focus(); if (open) this.scheduleNameLayout(); }
-  private viewportChanged = (): void => { this.setSceneList({open: this.viewport.matches}); };
+  private viewportChanged = (): void => { this.setSceneList({open: this.shouldAutoOpenTree()}); };
   private renderLayers(): void {
     if (this.viewer.kind !== 'spatial') return;
     const runtimes = this.entries.flatMap(entry => entry.runtime instanceof SurfaceRuntime ? [entry.runtime] : []);
@@ -898,7 +937,7 @@ export class ComponentViewer {
       }
     }
   };
-  dispose(): void { document.removeEventListener('click', this.dismissColorPicker); window.removeEventListener('pointerup', this.releaseTouch, true); window.removeEventListener('pointercancel', this.releaseTouch, true); this.root.classList.remove('has-spatial-content', 'has-fixed-panels'); this.root.removeEventListener('pointerdown', this.routePointer, true); this.root.removeEventListener('click', this.routeClick, true); this.root.removeEventListener('wheel', this.routeWheel, true); this.close(); this.treeResize?.disconnect(); this.panelResize?.disconnect(); this.entries.forEach(e => e.runtime.dispose()); this.viewer.renderListeners.delete(this.render); this.viewport.removeEventListener('change', this.viewportChanged); this.viewer.entityUpdates = undefined; this.viewer.setReservedSpace(0); this.root.closest<HTMLElement>('.app-shell')?.style.removeProperty('--fixed-panel-space'); this.root.classList.remove('composited-content'); this.compositor.remove(); this.panelRoot.remove(); this.panelEdge.remove(); this.planes.clear(); this.bands.length = 0; this.groupLabels.remove(); this.tree.remove(); this.toggle.remove(); this.dialog.remove(); }
+  dispose(): void { document.removeEventListener('click', this.dismissColorPicker); window.removeEventListener('pointerup', this.releaseTouch, true); window.removeEventListener('pointercancel', this.releaseTouch, true); this.root.classList.remove('has-spatial-content', 'has-fixed-panels'); this.root.removeEventListener('pointerdown', this.routePointer, true); this.root.removeEventListener('click', this.routeClick, true); this.root.removeEventListener('wheel', this.routeWheel, true); this.close(); this.treeResize?.disconnect(); this.panelResize?.disconnect(); this.entries.forEach(e => e.runtime.dispose()); this.viewer.renderListeners.delete(this.render); this.viewport.removeEventListener('change', this.viewportChanged); this.viewer.entityUpdates = undefined; this.viewer.setReservedSpace(0); this.root.closest<HTMLElement>('.app-shell')?.style.removeProperty('--fixed-panel-space'); this.root.classList.remove('composited-content'); this.compositor.remove(); this.panelRoot.remove(); this.panelEdge.remove(); this.panelToggle.remove(); this.planes.clear(); this.bands.length = 0; this.groupLabels.remove(); this.tree.remove(); this.toggle.remove(); this.dialog.remove(); }
 }
 
 export class SurfaceRuntime implements ComponentRuntime {
@@ -920,6 +959,7 @@ export class SurfaceRuntime implements ComponentRuntime {
   private readonly menu = document.createElement('div');
   private readonly overflow: HTMLButtonElement;
   private readonly expand: HTMLButtonElement;
+  private readonly panelCollapse: HTMLButtonElement;
   private annotations?: ContentAnnotations;
   private readonly state: ContentState;
   private mode: Presentation = 'spatial';
@@ -958,14 +998,26 @@ export class SurfaceRuntime implements ComponentRuntime {
     }, error => { this.loadError = error instanceof Error ? error.message : String(error); host.contentChanged(spec.id); });
     if (!source?.url) this.content.element.textContent = source?.unavailable ?? '资源不可用';
     this.body.className = 'component-body'; this.body.append(this.content.element);
-    this.expand = button('全屏', () => {
+    this.expand = button('', () => {
       if (this.mode !== 'spatial') host.returnToScene();
       else if (this.hasNative) host.present(spec, 'fullscreen');
       else host.open(spec);
     });
+    this.expand.innerHTML = '<i data-lucide="maximize-2" aria-hidden="true"></i>';
     this.expand.setAttribute('aria-label', `全屏 ${spec.label}`);
+    this.expand.title = '全屏';
     this.menu.className = 'component-overflow'; this.menu.hidden = true; this.menu.setAttribute('aria-label', `${spec.label} 内容操作`);
-    this.overflow = button('更多', () => this.showMenu(this.menu.hidden)); this.overflow.setAttribute('aria-expanded', 'false');
+    this.overflow = button('', () => this.showMenu(this.menu.hidden));
+    this.overflow.innerHTML = '<i data-lucide="ellipsis" aria-hidden="true"></i>';
+    this.overflow.setAttribute('aria-label', '更多');
+    this.overflow.title = '更多';
+    this.overflow.setAttribute('aria-expanded', 'false');
+    this.panelCollapse = button('', () => host.setPanelCollapsed(true));
+    this.panelCollapse.className = 'panel-collapse-btn';
+    this.panelCollapse.innerHTML = '<i data-lucide="panel-right-close" aria-hidden="true"></i>';
+    this.panelCollapse.setAttribute('aria-label', '收起侧栏');
+    this.panelCollapse.title = '收起固定面板';
+    this.panelCollapse.hidden = true;
     const placement = button(spec.placement === 'panel' ? '放回场景' : '固定面板', () => {
       host.placementEntity(spec.id, spec.placement === 'panel' ? 'world' : 'panel');
       placement.textContent = spec.placement === 'panel' ? '放回场景' : '固定面板';
@@ -985,7 +1037,9 @@ export class SurfaceRuntime implements ComponentRuntime {
     this.heightEdge.addEventListener('lostpointercapture', this.heightPointerEnd);
     this.heightEdge.addEventListener('keydown', this.heightKeyDown);
     this.heightEdge.addEventListener('dblclick', event => { event.preventDefault(); event.stopPropagation(); host.setPanelHeight(spec.id, null); });
-    this.header.append(this.expand, this.overflow); this.element.append(this.header, this.body, this.heightEdge, this.menu);
+    this.header.append(this.expand, this.overflow, this.panelCollapse);
+    installIcons(this.header);
+    this.element.append(this.header, this.body, this.heightEdge, this.menu);
     this.wrapper.className = 'component-world-wrapper'; this.wrapper.append(this.element);
     if (context.viewer.kind === 'spatial') { this.object = new CSS3DObject(this.wrapper); host.layer.add(this.object); }
     this.mount();
@@ -1360,12 +1414,19 @@ export class SurfaceRuntime implements ComponentRuntime {
     if (reading) this.pendingReading = reading;
     return true;
   }
+  setPanelCollapseVisible(visible: boolean): void {
+    this.panelCollapse.hidden = !visible || this.mode !== 'spatial';
+  }
   setPresentation(mode: Presentation): void {
     if (!this.preparePresentation(mode)) return;
     this.mode = mode;
     this.context.viewer.invalidate(); this.element.classList.toggle('expanded', mode !== 'spatial');
     this.updatePanelHeightControls();
-    this.expand.textContent = mode === 'spatial' ? '全屏' : '返回'; this.expand.setAttribute('aria-label', mode === 'spatial' ? `全屏 ${this.spec.label}` : '返回场景');
+    this.expand.innerHTML = `<i data-lucide="${mode === 'spatial' ? 'maximize-2' : 'minimize-2'}" aria-hidden="true"></i>`;
+    installIcons(this.expand);
+    this.expand.setAttribute('aria-label', mode === 'spatial' ? `全屏 ${this.spec.label}` : '返回场景');
+    this.expand.title = mode === 'spatial' ? '全屏' : '返回场景';
+    if (mode !== 'spatial') this.panelCollapse.hidden = true;
     this.content.element.inert = !this.hasNative && mode === 'spatial' && this.spec.placement === 'world';
     if (mode === 'spatial') moveElement(this.spec.placement === 'panel' ? this.panelWrapper : this.wrapper, this.element);
     this.element.hidden = mode === 'spatial' && !this.visible;

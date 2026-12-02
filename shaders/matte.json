@@ -20,8 +20,8 @@
   "contrast_pivot": 0.72,
   "light_min": 0.3,
   "light_max": 1.08,
-  "background_dark": "#292c32",
-  "background_light": "#e7e9ec",
+  "background_dark": "#181a1e",
+  "background_light": "#f0f2f4",
   "camera": {
     "fov_degrees": 34.0,
     "fit_padding": 1.15,

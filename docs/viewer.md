@@ -75,18 +75,22 @@ Surface sizes and entity positions come from the share configuration. Dragging a
 surface title navigates the scene; it does not move or resize the surface.
 See [components and layout](components.md#groups-and-layout).
 
-`placement: "panel"` keeps a component in a fixed sidebar outside the world
-layout. Fixed documents use the same inset, rounded surface treatment as scene
-controls, with a wider reading area on desktop and no full-height dividing rail.
-Their bodies own native input and remain fixed while panning or zooming;
-the host reserves sidebar space from scene controls. Drag the sidebar's left
-edge with a mouse or touch to resize it, or focus the edge and use Left/Right
-arrows (Shift for larger steps), Home for minimum width and End for maximum.
-The width is bounded to leave usable world space, survives hiding/showing during
-the session, and adapts to viewport changes; it is not saved in shares or config.
-Placement is independent of focus/fullscreen presentation and survives sharing.
-Returning content to the world preserves its world position, surface size,
-camera, source reading and annotations rather than refitting the scene.
+`placement: "panel"` keeps a component in a fixed docked sidebar outside the world
+layout. On viewports at least 640px wide, fixed documents dock flush to the right
+edge with a crisp 1px seam and zero outer gutter; on phones (`< 640px`), they
+present as a bottom sheet so the canvas keeps full width. Their bodies own native
+input and remain fixed while panning or zooming; the host reserves sidebar space
+from scene controls and centers the bottom toolbar over the usable canvas. Drag
+the sidebar's left seam with a mouse or touch to resize it, or focus the seam and
+use Left/Right arrows (Shift for larger steps), Home for minimum width and End
+for maximum. Use the header collapse button to hide the sidebar temporarily and
+restore 100% canvas width, then reopen it from the top-right toggle at its
+remembered width. The width is bounded to leave usable world space, survives
+hiding/showing during the session, and adapts to viewport changes; it is not
+saved in shares or config. Placement is independent of focus/fullscreen
+presentation and survives sharing. Returning content to the world preserves its
+world position, surface size, camera, source reading and annotations rather than
+refitting the scene.
 
 Each fixed pane automatically shares available host height unless `panel_height`
 sets a preferred outer height in CSS pixels. Drag its bottom edge with a mouse
@@ -111,9 +115,10 @@ Screen brush remains a distinct temporary view annotation: camera changes or
 content scrolling, zoom, layer changes and reading-window changes clear it.
 See [links and lifetimes](cli.md#links-and-lifetimes).
 
-The scene list opens by default when the viewport is at least 1100 pixels wide
-and 600 pixels high. Hiding an entity preserves its opacity setting. Raising
-opacity above zero makes it visible; showing a zero-opacity entity restores
+The scene list opens by default on standalone scenes when the viewport is at least
+1100 pixels wide and 600 pixels high, there are multiple entities, and no fixed
+panel is occupying the right edge. Hiding an entity preserves its opacity setting.
+Raising opacity above zero makes it visible; showing a zero-opacity entity restores
 full opacity.
 
 ## Labels
