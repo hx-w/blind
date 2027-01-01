@@ -13,19 +13,19 @@
     "test:operations": "node --test tests/operations-interactions.mjs"
   },
   "dependencies": {
-    "@noble/hashes": "2.4.0",
-    "@viz-js/viz": "3.31.0",
-    "dompurify": "3.4.17",
-    "lucide": "^1.48.0",
-    "marked": "18.0.14",
-    "mermaid": "12.1.0",
-    "three": "0.186.1",
-    "three-mesh-bvh": "0.9.15"
+    "@noble/hashes": "2.5.1",
+    "@viz-js/viz": "3.32.0",
+    "dompurify": "3.5.2",
+    "lucide": "^1.96.0",
+    "marked": "18.4.4",
+    "mermaid": "12.4.1",
+    "three": "0.188.0",
+    "three-mesh-bvh": "0.10.1"
   },
   "devDependencies": {
-    "@types/three": "0.186.0",
-    "playwright": "1.63.0",
+    "@types/three": "0.188.0",
+    "playwright": "1.66.1",
     "typescript": "5.9.3",
-    "vite": "8.3.3"
+    "vite": "8.4.6"
   }
 }
